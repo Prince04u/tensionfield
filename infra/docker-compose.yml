@@ -1,0 +1,259 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: tensionfield-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tensionfield
+      POSTGRES_USER: tensionfield_user
+      POSTGRES_PASSWORD: tensionfield_pass
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tensionfield_user -d tensionfield"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: tensionfield-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass tensionfield_cache
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # TensionField Backend API
+  backend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: tensionfield-backend
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://tensionfield_user:tensionfield_pass@db:5432/tensionfield
+      - REDIS_URL=redis://:tensionfield_cache@redis:6379/0
+      - ENVIRONMENT=production
+      - SECRET_KEY=tensionfield_secret_key_change_in_production
+      - CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+      - MAX_WORKERS=4
+      - LOG_LEVEL=INFO
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: ["uvicorn", "backend.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+
+  # TensionField Frontend
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+    container_name: tensionfield-frontend
+    restart: unless-stopped
+    environment:
+      - REACT_APP_API_BASE_URL=http://localhost:8000
+      - NODE_ENV=production
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # TFL DSL Compiler Service
+  tfl-compiler:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.tfl
+    container_name: tensionfield-tfl
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - MAX_MEMORY=512m
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./tfl-cache:/app/cache
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    command: ["node", "dist/cli.js", "serve", "--port", "4000"]
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: tensionfield-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - backend
+      - frontend
+      - tfl-compiler
+    networks:
+      - tensionfield-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Monitoring - Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: tensionfield-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    networks:
+      - tensionfield-network
+
+  # Monitoring - Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: tensionfield-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=tensionfield_admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_INSTALL_PLUGINS=grafana-piechart-panel,grafana-worldmap-panel
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - tensionfield-network
+
+  # Log Aggregation - Loki
+  loki:
+    image: grafana/loki:latest
+    container_name: tensionfield-loki
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - tensionfield-network
+
+  # Log Shipping - Promtail
+  promtail:
+    image: grafana/promtail:latest
+    container_name: tensionfield-promtail
+    restart: unless-stopped
+    volumes:
+      - ./logs:/var/log/tensionfield:ro
+      - ./monitoring/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+    networks:
+      - tensionfield-network
+
+  # Background Job Processor (Optional)
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.backend
+    container_name: tensionfield-worker
+    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://tensionfield_user:tensionfield_pass@db:5432/tensionfield
+      - REDIS_URL=redis://:tensionfield_cache@redis:6379/0
+      - ENVIRONMENT=production
+      - WORKER_MODE=true
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - tensionfield-network
+    command: ["python", "-m", "backend.worker"]
+    deploy:
+      replicas: 2
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  grafana_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  loki_data:
+    driver: local
+  nginx_logs:
+    driver: local
+
+networks:
+  tensionfield-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

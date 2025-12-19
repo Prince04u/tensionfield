@@ -1,0 +1,380 @@
+.tension-heatmap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: #f8f9fa;
+}
+
+.heatmap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 15px;
+  background: white;
+  border-bottom: 1px solid #e9ecef;
+  align-items: center;
+}
+
+.heatmap-controls .control-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.heatmap-controls .control-group label {
+  font-weight: 500;
+  color: #495057;
+  white-space: nowrap;
+}
+
+.heatmap-controls .control-group select {
+  padding: 4px 8px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  background: white;
+  font-size: 14px;
+}
+
+.heatmap-controls .control-group input[type="checkbox"] {
+  margin: 0;
+}
+
+.heatmap-controls .control-group input[type="range"] {
+  width: 80px;
+}
+
+.heatmap-canvas-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background: #f1f3f4;
+  overflow: hidden;
+}
+
+.heatmap-canvas {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  cursor: crosshair;
+}
+
+.heatmap-stats {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 280px;
+  background: white;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e9ecef;
+}
+
+.heatmap-stats h4 {
+  margin: 0 0 15px 0;
+  color: #495057;
+  font-size: 16px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.stat-item label {
+  font-weight: 500;
+  color: #6c757d;
+}
+
+.stat-item span {
+  font-weight: 600;
+  color: #495057;
+}
+
+.point-info {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  width: 250px;
+  background: white;
+  border-radius: 8px;
+  padding: 15px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e9ecef;
+}
+
+.point-info h4 {
+  margin: 0 0 15px 0;
+  color: #495057;
+  font-size: 16px;
+}
+
+.point-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid #f1f3f4;
+  font-size: 14px;
+}
+
+.detail-item:last-child {
+  border-bottom: none;
+}
+
+.detail-item label {
+  font-weight: 500;
+  color: #6c757d;
+}
+
+.detail-item span {
+  font-weight: 600;
+  color: #495057;
+}
+
+.analytics-insights {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  width: 300px;
+  background: white;
+  border-radius: 8px;
+  padding: 15px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e9ecef;
+}
+
+.analytics-insights h4 {
+  margin: 0 0 15px 0;
+  color: #495057;
+  font-size: 16px;
+}
+
+.insights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insight {
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.insight.warning {
+  background: #fff3cd;
+  color: #856404;
+  border: 1px solid #ffeaa7;
+}
+
+.insight.danger {
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+}
+
+.insight.info {
+  background: #d1ecf1;
+  color: #0c5460;
+  border: 1px solid #bee5eb;
+}
+
+/* Responsive design */
+@media (max-width: 1200px) {
+  .heatmap-stats,
+  .analytics-insights {
+    position: static;
+    width: 100%;
+    margin: 10px 0;
+  }
+
+  .point-info {
+    position: static;
+    width: 100%;
+    margin: 10px 0;
+  }
+
+  .heatmap-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .heatmap-controls .control-group {
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 768px) {
+  .heatmap-canvas-container {
+    padding: 10px;
+  }
+
+  .heatmap-canvas {
+    width: 100%;
+    height: 300px;
+  }
+
+  .heatmap-controls {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .heatmap-controls .control-group {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+  .tension-heatmap {
+    background: #1a1a1a;
+    color: #e9ecef;
+  }
+
+  .heatmap-controls {
+    background: #2d3436;
+    border-bottom-color: #495057;
+  }
+
+  .heatmap-controls .control-group label {
+    color: #adb5bd;
+  }
+
+  .heatmap-controls .control-group select {
+    background: #495057;
+    border-color: #6c757d;
+    color: #e9ecef;
+  }
+
+  .heatmap-canvas-container {
+    background: #2d3436;
+  }
+
+  .heatmap-canvas {
+    border-color: #495057;
+    background: #1a1a1a;
+  }
+
+  .heatmap-stats,
+  .point-info,
+  .analytics-insights {
+    background: #2d3436;
+    border-color: #495057;
+    color: #e9ecef;
+  }
+
+  .heatmap-stats h4,
+  .point-info h4,
+  .analytics-insights h4 {
+    color: #e9ecef;
+  }
+
+  .stat-item,
+  .detail-item {
+    background: #495057;
+    color: #e9ecef;
+  }
+
+  .stat-item label,
+  .detail-item label {
+    color: #adb5bd;
+  }
+
+  .insight.warning {
+    background: #3d2d1a;
+    color: #d4af37;
+    border-color: #6b5b2a;
+  }
+
+  .insight.danger {
+    background: #2d1a1a;
+    color: #e74c3c;
+    border-color: #5d2a2a;
+  }
+
+  .insight.info {
+    background: #1a2d3d;
+    color: #3498db;
+    border-color: #2a4a5d;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .heatmap-canvas {
+    border: 2px solid #000;
+  }
+
+  .heatmap-stats,
+  .point-info,
+  .analytics-insights {
+    border: 2px solid #000;
+  }
+
+  .stat-item,
+  .detail-item {
+    border: 1px solid #000;
+  }
+
+  .insight {
+    border: 2px solid #000;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .heatmap-canvas {
+    transition: none;
+  }
+}
+
+/* Print styles */
+@media print {
+  .heatmap-controls {
+    display: none !important;
+  }
+
+  .heatmap-canvas-container {
+    box-shadow: none;
+    border: none;
+  }
+
+  .heatmap-stats,
+  .point-info,
+  .analytics-insights {
+    position: static !important;
+    width: 100% !important;
+    margin: 20px 0;
+    box-shadow: none;
+    border: 1px solid #000;
+  }
+}
